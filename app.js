@@ -3,6 +3,7 @@ const $=i=>document.getElementById(i),L='ABCD',B=window.BANK,Q={};
 for(const f in B)for(const q of B[f].q)Q[q.id]={...q,f};
 const DOM=['','代理架構與協調','工具設計與 MCP 整合','Claude Code 設定與工作流程','提示工程與結構化輸出','Context 管理與可靠度'];
 const DEN=['','Agentic Architecture & Orchestration','Tool Design & MCP Integration','Claude Code Configuration & Workflows','Prompt Engineering & Structured Output','Context Management & Reliability'];
+const phone=matchMedia('(max-width:700px),(max-height:480px)'),touch=matchMedia('(pointer:coarse)');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{}};
@@ -13,7 +14,7 @@ if(S&&!(S.ids||[]).every(i=>Q[i]))S=null;
 if(S&&!S.stage){S.stage='q';S.seen=Object.fromEntries(S.ids.slice(0,S.i+1).map(i=>[i,1]));S.lang=load('ccarf-mock-lang','zh')}
 
 const flagSvg=on=>`<svg class="fl ${on?'on':''}" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 17 5.5 3C9 .8 11 5 16 2.5L14 11c-4 2-6-1.5-9.5.6"/></svg>`;
-const show=v=>{for(const i of['start','exam','result'])$(i).hidden=i!==v;if(v!=='exam')scrollTo(0,0)};
+const show=v=>{document.documentElement.classList.toggle('lock',v==='exam');for(const i of['start','exam','result'])$(i).hidden=i!==v;if(v!=='exam')scrollTo(0,0)};
 const hms=s=>{s=Math.max(0,Math.ceil(s));return[s/3600,s/60%60,s%60].map(x=>String(Math.floor(x)).padStart(2,'0')).join(':')};
 const left=()=>(S.endAt-Date.now())/1000;
 const live=()=>S&&['q','review','end'].includes(S.stage);
@@ -46,14 +47,14 @@ function beat(){
 const SECT={
  welcome:()=>`<h2>Confirm your exam</h2><p>Please check that the information below is correct.</p><ul><li><b>Exam:</b> Claude Certified Architect – Foundations (unofficial practice, ${S.mix?'Forms A and B':'Form '+S.ids[0][0]})</li><li><b>Questions:</b> ${S.ids.length}, one correct answer each</li><li><b>Time allowed:</b> ${S.ids.length*2} minutes</li><li><b>Language:</b> ${S.lang==='en'?'English':'Traditional Chinese (practice only)'}</li></ul><p>The clock does not start until you have finished the agreement and the tutorial.</p><p>Select the <b>Next</b> button to continue.</p>`,
  nda:()=>`<h2>Candidate Agreement (practice version)</h2><p>In the real exam, a non-disclosure agreement appears here. This practice version stands in for it.</p><ul><li>I will answer without notes, documentation, AI tools, or help from other people.</li><li>In the real exam, I will not record, copy, or share any question or answer, in any form.</li><li>I understand that this is an unofficial practice exam and that its questions are not actual exam questions.</li></ul><fieldset class="radios"><label><input type="radio" name="nda" value="y" ${S.nda==='y'?'checked':''}><span></span><span>I accept these terms.</span></label><label><input type="radio" name="nda" value="n" ${S.nda==='n'?'checked':''}><span></span><span>I do not accept these terms.</span></label></fieldset>`,
- tut:()=>`<h2>How to use this exam</h2><ul><li><b>Answer:</b> click the circle or the letter, or press A, B, C, or D. Your last selection is your recorded answer.</li><li><b>Move:</b> use <b>Previous</b> and <b>Next</b> at the bottom right, or press Alt+P and Alt+N.</li><li><b>Flag for Review:</b> use the button at the top right, or press Alt+F, to mark a question you want to return to.</li><li><b>Time and progress:</b> both are at the top right. Click either one to hide or show it. The time reappears when 5 minutes remain.</li><li><b>Item Review Screen:</b> it opens after the last question. From there you can review all, incomplete, or flagged questions.</li><li><b>End Review:</b> after you confirm, you cannot return to the questions.</li></ul><p><b>Your time starts when you select Next.</b></p>`
+ tut:()=>`<h2>How to use this exam</h2><ul><li><b>Answer:</b> click the circle or the answer text${touch.matches?'':', or press A, B, C, or D'}. Your last selection is your recorded answer.</li><li><b>Move:</b> use <b>Previous</b> and <b>Next</b> at the bottom${touch.matches?'':', or press Alt+P and Alt+N'}.</li><li><b>Flag for Review:</b> use the button at the top right${touch.matches?'':', or press Alt+F,'} to mark a question you want to return to.</li><li><b>Time and progress:</b> both are at the top right. Click either one to hide or show it. The time reappears when 5 minutes remain.</li><li><b>Item Review Screen:</b> it opens after the last question. From there you can review all, incomplete, or flagged questions.</li><li><b>End Review:</b> after you confirm, you cannot return to the questions.</li></ul><p><b>Your time starts when you select Next.</b></p>`
 };
 const ORDER=['welcome','nda','tut','q'];
 const btn=(id,t)=>`<button id="${id}">${t}</button>`,NEXT='<u>N</u>ext →',PREV='← <u>P</u>revious';
 
 function frame(body,{tools='',l='',r='',count=''}={}){
-  $('exam').innerHTML=`<div class="t1"><b>CCAR-F Practice Exam (unofficial) – Candidate</b><div>${S&&S.timed&&S.endAt?`<button id="clk" aria-label="Show or hide time remaining">${hideT?'◷':'Time Remaining '+hms(left())}</button>`:''}${count?`<button id="cnt" aria-label="Show or hide progress">${hideN?'▤':count}</button>`:''}</div></div>
-  <div class="t2"><span>${S?btn('exit','離開練習'):''}</span><span>${tools}</span></div><div class="pg" id="pg" tabindex="-1">${body}</div><div class="t3"><span>${l}</span><span>${r}</span></div>`;
+  $('exam').innerHTML=`<div class="t1"><b>CCAR-F Practice Exam (unofficial)<span class="cand"> – Candidate</span></b><div>${S&&S.timed&&S.endAt?`<button id="clk" aria-label="Show or hide time remaining">${hideT?'◷':'Time Remaining '+hms(left())}</button>`:''}${count?`<button id="cnt" aria-label="Show or hide progress">${hideN?'▤':count}</button>`:''}</div></div>
+  <div class="t2"><span>${S?btn('exit','離開練習'):''}</span><span>${tools}</span></div><div class="pg" id="pg" tabindex="-1">${body}</div><div class="t3${l.includes('endr')?' four':''}"><span>${l}</span><span>${r}</span></div>`;
 }
 function draw(top=true){
   const y=$('pg')?.scrollTop||0;
@@ -66,15 +67,17 @@ function draw(top=true){
 function drawQ(){
   const id=S.ids[S.i],q=Q[id],T=S.lang,a=S.ans[id],sc=B[q.f].sc[q.s][T],open=S.drill&&!!a;S.seen[id]=1;
   const st=T==='en'?sc.t.replace(/^Scenario \d+:\s*/,'Scenario: '):sc.t.replace(/^情境.\s*/,'情境：');
-  frame(`<div class="scene" lang="${T}"><b>${esc(st)}</b><p>${esc(sc.d)}</p></div><p class="stem" id="stem" lang="${T}">${esc(q[T].q)}</p>
+  const sk=q.f+q.s,fresh=S.scn!==sk;S.scn=sk;if(fresh)S.fold=false;
+  frame(`${phone.matches?`<details class="scene" id="scn" lang="${T}" ${S.fold?'':'open'}><summary>${esc(st)}</summary><p>${esc(sc.d)}</p></details>`:`<div class="scene" lang="${T}"><b>${esc(st)}</b><p>${esc(sc.d)}</p></div>`}<p class="stem" id="stem" lang="${T}">${esc(q[T].q)}</p>
   ${open?`<div lang="${T}">${optsHTML(q,a,T)}</div>${whyHTML(q)}`:`<fieldset class="radios" lang="${T}" aria-labelledby="stem">${q[T].o.map((t,i)=>`<label><input type="radio" name="ans" value="${L[i]}" ${a===L[i]?'checked':''}><span>${L[i]}.</span><span>${esc(t)}</span></label>`).join('')}</fieldset>`}`,
   {count:`${S.i+1} of ${S.ids.length}`,
    tools:(S.drill?btn('lang',T==='en'?'換中文':'English'):'')+`<button id="flag" class="${S.flag[id]?'on':''}" aria-pressed="${!!S.flag[id]}">${flagSvg(S.flag[id])}<u>F</u>lag for Review</button>`,
    l:S.rev?btn('rscr','⇥ Review <u>S</u>creen'):'',r:(S.rev||!S.i?'':btn('prev',PREV))+btn('next',NEXT)});
+  $('scn')?.addEventListener('toggle',e=>{if(S)S.fold=!e.target.open});
 }
 function drawR(){
   const un=S.ids.filter(i=>!S.ans[i]).length;
-  frame(`<h2 class="mid">Item Review Screen</h2><div class="rh">Instructions</div><p>Below is a summary of your answers. The buttons in the lower right corner correspond to these choices:</p><ul><li><b>Review All:</b> review all of your questions and answers.</li><li><b>Review Incomplete:</b> review only the questions you have not answered.</li><li><b>Review Flagged:</b> review only the questions flagged for review. Click a flag icon to change it.</li></ul><p>You may also click a question number to go directly to that question.</p>
+  frame(`<h2 class="mid">Item Review Screen</h2><details class="ins" ${phone.matches?'':'open'}><summary class="rh">Instructions</summary><p>Below is a summary of your answers. The buttons at the bottom correspond to these choices:</p><ul><li><b>Review All:</b> review all of your questions and answers.</li><li><b>Review Incomplete:</b> review only the questions you have not answered.</li><li><b>Review Flagged:</b> review only the questions flagged for review. Click a flag icon to change it.</li></ul><p>You may also click a question number to go directly to that question.</p></details>
   <div class="rh"><span>Exam Section</span><span>(${un} Unseen/Incomplete)</span></div><div class="grid">${S.ids.map((id,i)=>`<div><button data-fl="${id}" aria-label="Flag question ${i+1}" aria-pressed="${!!S.flag[id]}">${flagSvg(S.flag[id])}</button><button class="g" data-q="${i}"><span>Question ${i+1}</span>${S.ans[id]?'':`<em>${S.seen[id]?'Incomplete':'Unseen'}</em>`}</button></div>`).join('')}</div>`,
   {l:btn('endr','⇥ <u>E</u>nd Review'),r:btn('ra','Review <u>A</u>ll')+btn('ri','Review <u>I</u>ncomplete')+btn('rf','Review Fla<u>g</u>ged')});
 }
@@ -83,6 +86,7 @@ function box(t,m,fn,only){
   $('dlg').showModal();(only?$('dy'):$('dn')).focus();
 }
 function step(d){
+  if(S.stage==='q')S.fold=true;
   if(S.stage==='nda'&&d>0){
     if(!S.nda)return box('Agreement','Please select an answer before you continue.',null,true);
     if(S.nda==='n')return box('Agreement','If you do not accept the terms, the exam will end.\n\nAre you sure you want to end this exam?',()=>{S=null;home()});
@@ -171,5 +175,7 @@ addEventListener('keydown',e=>{
   else if(S.stage==='q'&&/^[a-d]$/.test(k)){const r=document.querySelector(`#exam input[name=ans][value=${k.toUpperCase()}]`);if(r){r.focus();r.click()}}
 });
 addEventListener('pagehide',keep);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)keep();else beat()});
+if(!document.documentElement.requestFullscreen)$('f').elements.full.closest('label').hidden=true;
 home();
 }

@@ -7,32 +7,51 @@ const phone=matchMedia('(max-width:700px),(max-height:480px)'),touch=matchMedia(
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{}};
-const KS='ccarf-mock-session',KH='ccarf-mock-history',KL='ccarf-mock-lang2';
-let S=load(KS,null),R=null,lang=load(KL,'en'),tick=0,filt='bad',hideT=false,hideN=false,yes=null,warned=false;
-if(S&&!(S.ids||[]).every(i=>Q[i]))S=null;
-// sessions saved by the first version of this page
-if(S&&!S.stage){S.stage='q';S.seen=Object.fromEntries(S.ids.slice(0,S.i+1).map(i=>[i,1]));S.lang=load('ccarf-mock-lang','zh')}
+const KS={exam:'ccarf-mock-session',drill:'ccarf-mock-drill',redo:'ccarf-mock-redo'},KH='ccarf-mock-history',KL='ccarf-mock-lang2';
+let S=null,R=null,lang=load(KL,'en'),tick=0,filt='bad',hideT=false,hideN=false,yes=null,warned=false;
+// one unfinished session per kind, so a mock exam never clears the practice progress
+const SL={};
+for(const k in KS){const v=load(KS[k],null);SL[k]=v&&(v.ids||[]).length&&v.ids.every(i=>Q[i])?v:null}
+{const o=SL.exam; // sessions saved by earlier versions of this page
+if(o&&!o.stage){o.stage='q';o.seen=Object.fromEntries(o.ids.slice(0,o.i+1).map(i=>[i,1]));o.lang=load('ccarf-mock-lang','zh')}
+if(o&&o.drill){const k=o.title==='錯題重做'?'redo':'drill';SL[k]??=o;SL.exam=null;save(KS[k],SL[k]);save(KS.exam,null)}
+for(const k in SL)if(SL[k])SL[k].kind=k}
+
+// mock exam: 60 random questions, split between the domains like the real exam
+const ALL=Object.keys(Q),WEIGHT=[0,27,18,20,20,15],SIZE=Math.min(60,ALL.length);
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function pick(){
+  const by=[1,2,3,4,5].map(d=>{const ids=shuffle(ALL.filter(i=>Q[i].d===d)),w=SIZE*WEIGHT[d]/100;return{ids,w,n:Math.min(ids.length,Math.floor(w))}});
+  for(let left=SIZE-by.reduce((t,x)=>t+x.n,0);left>0;left--)by.filter(x=>x.n<x.ids.length).sort((a,b)=>(b.w-b.n)-(a.w-a.n))[0].n++;
+  return shuffle(by.flatMap(x=>x.ids.slice(0,x.n)));
+}
 
 const flagSvg=on=>`<svg class="fl ${on?'on':''}" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 17 5.5 3C9 .8 11 5 16 2.5L14 11c-4 2-6-1.5-9.5.6"/></svg>`;
 const show=v=>{document.documentElement.classList.toggle('lock',v==='exam');for(const i of['start','exam','result'])$(i).hidden=i!==v;if(v!=='exam')scrollTo(0,0)};
 const hms=s=>{s=Math.max(0,Math.ceil(s));return[s/3600,s/60%60,s%60].map(x=>String(Math.floor(x)).padStart(2,'0')).join(':')};
 const left=()=>(S.endAt-Date.now())/1000;
 const live=()=>S&&['q','review','end'].includes(S.stage);
-const keep=()=>{if(live()){if(S.timed&&S.endAt)S.left=Math.max(0,left());save(KS,S)}};
+const keep=()=>{if(live()){if(S.timed&&S.endAt)S.left=Math.max(0,left());SL[S.kind]=S;save(KS[S.kind],S)}};
+const drop=k=>{SL[k]=null;save(KS[k],null)};
 const stop=()=>{clearInterval(tick);tick=0};
 const full=on=>{try{if(on)document.documentElement.requestFullscreen?.()?.catch?.(()=>{});else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch{}};
 const dateStr=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`};
 
+const sleft=s=>s.endAt?(s.endAt-Date.now())/1000:s.left;
 function home(){
-  stop();show('start');full(false);
-  $('resume').hidden=!S;
-  if(S)$('rtext').textContent=`${S.title}還沒結束：已答 ${Object.keys(S.ans).length} / ${S.ids.length} 題${S.timed?(S.endAt?(left()>0?`，時間還在走，剩 ${hms(left())}`:'，時間已到'):`，剩 ${hms(S.left)}`):''}`;
+  stop();S=null;show('start');full(false);
+  for(const k of['exam','drill']){const s=SL[k];
+    $(k+'-st').hidden=$(k+'-go').hidden=!s;$(k+'-new').classList.toggle('go',!s);
+    $(k+'-new').textContent=k==='exam'?(s?'重新抽題':'開始模擬考'):(s?'重新開始':'開始練習');
+    if(s)$(k+'-st').textContent=`還沒做完：已答 ${Object.keys(s.ans).length} / ${s.ids.length} 題`+(k==='exam'?(sleft(s)>0?`，時間還在走，剩 ${hms(sleft(s))}`:'，時間已到'):'')}
+  const d=SL.redo;$('redo-st').hidden=!d;if(d)$('redo-tx').textContent=`錯題重做還沒做完：已答 ${Object.keys(d.ans).length} / ${d.ids.length} 題`;
   $('f').elements.lang.value=lang;
   const h=load(KH,[]);$('nohist').hidden=h.length>0;
   $('hist').innerHTML=h.slice(0,12).map((r,i)=>`<li><span>${esc(r.title)}<br><small class="mute">${esc(r.date)}</small></span><b>${+r.ok} / ${r.ids.length}</b><button data-h="${i}">看解析</button></li>`).join('');
 }
-function begin(title,ids,drill,mix){
-  S={title,ids,timed:!drill,drill,mix,lang,ans:{},flag:{},seen:{},i:0,stage:drill?'q':'welcome'};
+function begin(kind,title,ids){
+  const drill=kind!=='exam';drop(kind);
+  S={kind,title,ids,timed:!drill,drill,lang,ans:{},flag:{},seen:{},i:0,stage:drill?'q':'welcome'};
   warned=hideT=hideN=false;show('exam');if(drill)clock();draw();
 }
 function clock(){if(S.timed&&!S.endAt)S.endAt=Date.now()+(S.left??S.ids.length*120)*1000;stop();tick=setInterval(beat,500)}
@@ -45,7 +64,7 @@ function beat(){
 }
 
 const SECT={
- welcome:()=>`<h2>Confirm your exam</h2><p>Please check that the information below is correct.</p><ul><li><b>Exam:</b> Claude Certified Architect – Foundations (unofficial practice, ${forms(S.ids)})</li><li><b>Questions:</b> ${S.ids.length}, one correct answer each</li><li><b>Time allowed:</b> ${S.ids.length*2} minutes</li><li><b>Language:</b> ${S.lang==='en'?'English':'Traditional Chinese (practice only)'}</li></ul><p>The clock does not start until you have finished the agreement and the tutorial.</p><p>Select the <b>Next</b> button to continue.</p>`,
+ welcome:()=>`<h2>Confirm your exam</h2><p>Please check that the information below is correct.</p><ul><li><b>Exam:</b> Claude Certified Architect – Foundations (unofficial practice)</li><li><b>Questions:</b> ${S.ids.length}, drawn at random from ${ALL.length}, one correct answer each</li><li><b>Time allowed:</b> ${S.ids.length*2} minutes</li><li><b>Language:</b> ${S.lang==='en'?'English':'Traditional Chinese (practice only)'}</li></ul><p>The clock does not start until you have finished the agreement and the tutorial.</p><p>Select the <b>Next</b> button to continue.</p>`,
  nda:()=>`<h2>Candidate Agreement (practice version)</h2><p>In the real exam, a non-disclosure agreement appears here. This practice version stands in for it.</p><ul><li>I will answer without notes, documentation, AI tools, or help from other people.</li><li>In the real exam, I will not record, copy, or share any question or answer, in any form.</li><li>I understand that this is an unofficial practice exam and that its questions are not actual exam questions.</li></ul><fieldset class="radios"><label><input type="radio" name="nda" value="y" ${S.nda==='y'?'checked':''}><span></span><span>I accept these terms.</span></label><label><input type="radio" name="nda" value="n" ${S.nda==='n'?'checked':''}><span></span><span>I do not accept these terms.</span></label></fieldset>`,
  tut:()=>`<h2>How to use this exam</h2><ul><li><b>Screen:</b> ${matchMedia('(min-width:701px)').matches?'the scenario and the question are on the left, and the answer choices are on the right. Each side scrolls on its own.':'the answer choices are below the question. On a computer they are on the right.'}</li><li><b>Answer:</b> click the circle or the answer text${touch.matches?'':', or press A, B, C, or D'}. Your last selection is your recorded answer.</li><li><b>Move:</b> use <b>Previous</b> and <b>Next</b> at the bottom${touch.matches?'':', or press Alt+P and Alt+N'}.</li><li><b>Flag for Review:</b> use the button at the top right${touch.matches?'':', or press Alt+F,'} to mark a question you want to return to.</li><li><b>Time and progress:</b> both are at the top right. Click either one to hide or show it. The time reappears when 5 minutes remain.</li><li><b>Item Review Screen:</b> it opens after the last question. From there you can review all, incomplete, or flagged questions.</li><li><b>End Review:</b> after you confirm, you cannot return to the questions.</li></ul><p><b>Your time starts when you select Next.</b></p>`
 };
@@ -72,7 +91,7 @@ function drawQ(){
   <div class="right">${open?`<div lang="${T}">${optsHTML(q,a,T)}</div>${whyHTML(q)}`:`<fieldset class="radios" lang="${T}" aria-labelledby="stem">${q[T].o.map((t,i)=>`<label><input type="radio" name="ans" value="${L[i]}" ${a===L[i]?'checked':''}><span>${L[i]}.</span><span>${esc(t)}</span></label>`).join('')}</fieldset>`}</div></div>`,
   {count:`${S.i+1} of ${S.ids.length}`,
    tools:(S.drill?btn('lang',T==='en'?'換中文':'English'):'')+`<button id="flag" class="${S.flag[id]?'on':''}" aria-pressed="${!!S.flag[id]}">${flagSvg(S.flag[id])}<u>F</u>lag for Review</button>`,
-   l:S.rev?btn('rscr','⇥ Review <u>S</u>creen'):'',r:(S.rev||!S.i?'':btn('prev',PREV))+btn('next',NEXT)});
+   l:S.drill?btn('rscr','☰ 題目列表'):S.rev?btn('rscr','⇥ Review <u>S</u>creen'):'',r:(S.rev||!S.i?'':btn('prev',PREV))+btn('next',NEXT)});
   $('scn')?.addEventListener('toggle',e=>{if(S)S.fold=!e.target.open});
 }
 function drawR(){
@@ -108,17 +127,16 @@ function endReview(){
 }
 function finish(auto){
   if($('dlg').open)$('dlg').close();
-  const total=S.ids.length*120,ok=S.ids.filter(i=>S.ans[i]===Q[i].a).length,dr=S.drill;
-  R={title:S.title,ids:S.ids,ans:S.ans,flag:S.flag,mix:S.mix,ok,auto:!!auto,used:S.timed?Math.round(total-Math.max(0,left())):null,date:dateStr()};
-  stop();S=null;save(KS,null);save(KH,[R,...load(KH,[])].slice(0,30));filt=ok<R.ids.length?'bad':'all';
+  const total=S.ids.length*120,ok=S.ids.filter(i=>S.ans[i]===Q[i].a).length,dr=S.drill,k=S.kind;
+  R={title:S.title,ids:S.ids,ans:S.ans,flag:S.flag,ok,auto:!!auto,used:S.timed?Math.round(total-Math.max(0,left())):null,date:dateStr()};
+  stop();S=null;drop(k);save(KH,[R,...load(KH,[])].slice(0,30));filt=ok<R.ids.length?'bad':'all';
   dr?result():scoreReport();
 }
 
 const doms=()=>[1,2,3,4,5].map(d=>{const a=R.ids.filter(i=>Q[i].d===d);return{d,n:a.length,k:a.filter(i=>R.ans[i]===Q[i].a).length}}).filter(x=>x.n);
-const forms=ids=>{const f=[...new Set(ids.map(i=>i[0]))];return f.length>1?'Forms '+f.slice(0,-1).join(', ')+' and '+f.at(-1):'Form '+f[0]};
 const pc=(a,b)=>Math.round(a/b*100);
 function scoreReport(){
-  frame(`<div class="rep"><h2>Score Report (unofficial practice)</h2>${R.auto?'<p><b>Your time expired and the exam ended automatically.</b></p>':''}<dl><dt>Exam:</dt><dd>CCAR-F practice, ${forms(R.ids)}</dd><dt>Date:</dt><dd>${esc(R.date)}</dd><dt>Time used:</dt><dd>${hms(R.used)}</dd><dt>Your score:</dt><dd><b>${R.ok} of ${R.ids.length} correct (${pc(R.ok,R.ids.length)}%)</b></dd><dt>Readiness line:</dt><dd>75%, ${R.ok/R.ids.length>=.75?'reached':'not reached'}</dd></dl>
+  frame(`<div class="rep"><h2>Score Report (unofficial practice)</h2>${R.auto?'<p><b>Your time expired and the exam ended automatically.</b></p>':''}<dl><dt>Exam:</dt><dd>CCAR-F practice, ${R.ids.length} questions</dd><dt>Date:</dt><dd>${esc(R.date)}</dd><dt>Time used:</dt><dd>${hms(R.used)}</dd><dt>Your score:</dt><dd><b>${R.ok} of ${R.ids.length} correct (${pc(R.ok,R.ids.length)}%)</b></dd><dt>Readiness line:</dt><dd>75%, ${R.ok/R.ids.length>=.75?'reached':'not reached'}</dd></dl>
   <table><thead><tr><th>Section performance</th><th>Correct</th></tr></thead><tbody>${doms().map(x=>`<tr><td>${esc(DEN[x.d])}</td><td>${pc(x.k,x.n)}%</td></tr>`).join('')}</tbody></table><p><small>The 75% line was set by the authors of these questions. It does not convert to the real exam's 720 on a 100–1000 scale.</small></p></div>`,{r:btn('toR','看中文解析 →')});
   show('exam');
 }
@@ -142,22 +160,26 @@ function revs(){
 }
 const setFlag=id=>{S.flag[id]?delete S.flag[id]:S.flag[id]=1;draw(false)};
 
-$('f').onsubmit=e=>{
-  e.preventDefault();const v=new FormData(e.target),f=v.getAll('form').join(''),dr=v.get('mode')==='drill';lang=v.get('lang');save(KL,lang);
-  if(!f)return box('考卷','請至少選一份考卷。',null,true);
-  const go=()=>{full(!!v.get('full'));begin([...f].join('＋')+' 卷',[...f].flatMap(x=>B[x].q.map(q=>q.id)),dr,f.length>1)};
-  S?box('重新開始','上一場考試還沒結束。開始新的考試後，上次的作答會清掉。\n\n要重新開始嗎？',()=>{save(KS,null);go()}):go();
-};
-const total=()=>{const n=$('f').querySelectorAll('[name=form]:checked').length*20;$('sum').textContent=n?`共 ${n} 題，考場模式 ${n*2} 分鐘${n===60?'，跟正式考試一樣長':''}`:'請至少選一份考卷'};
-$('f').addEventListener('change',total);total();
+const range=$('f').elements.range;
+range.innerHTML=`<option value="0">全部 ${ALL.length} 題</option>`+[1,2,3,4,5].map(d=>`<option value="${d}">只練領域 ${d} ${DOM[d]}（${ALL.filter(i=>Q[i].d===d).length} 題）</option>`).join('');
+for(const e of document.querySelectorAll('[data-all]'))e.textContent=ALL.length;
+for(const e of document.querySelectorAll('[data-size]'))e.textContent=SIZE;
+for(const e of document.querySelectorAll('[data-min]'))e.textContent=SIZE*2;
+const ask=(k,go)=>SL[k]?box('重新開始',(k==='exam'?'上一場模擬考':k==='drill'?'上次的練習':'上次的錯題重做')+'還沒做完，重新開始會清掉它的作答。\n\n要重新開始嗎？',go):go();
+$('f').onsubmit=e=>e.preventDefault();
+$('f').onchange=e=>{if(e.target.name==='lang'){lang=e.target.value;save(KL,lang)}};
+$('exam-new').onclick=()=>ask('exam',()=>{full($('f').elements.full.checked);begin('exam','模擬考',pick())});
+$('drill-new').onclick=()=>ask('drill',()=>{const d=+range.value;begin('drill',d?'練習：'+DOM[d]:'練習：全部題目',ALL.filter(i=>!d||Q[i].d===d))});
+$('exam-go').onclick=()=>{S=SL.exam;full($('f').elements.full.checked);resume()};
+$('drill-go').onclick=()=>{S=SL.drill;S.lang=lang;resume()};
+$('redo-go').onclick=()=>{S=SL.redo;S.lang=lang;resume()};
 $('dn').onclick=()=>$('dlg').close();
 $('dy').onclick=()=>{const p=yes;yes=null;$('dlg').close();p&&p()};
-$('cont').onclick=()=>{full($('f').elements.full.checked);resume()};
 $('hist').onclick=e=>{const b=e.target.closest('[data-h]');if(b){R=load(KH,[])[+b.dataset.h];filt='all';result()}};
 const all=()=>S.ids.map((_,i)=>i);
 const ACT={
   next:()=>step(1),prev:()=>step(-1),flag:()=>setFlag(S.ids[S.i]),clk:()=>{hideT=!hideT;beat()},cnt:()=>{hideN=!hideN;draw(false)},
-  lang:()=>{S.lang=S.lang==='en'?'zh':'en';draw(false)},rscr:()=>{S.rev=null;S.stage='review';draw()},endr:endReview,
+  lang:()=>{lang=S.lang=S.lang==='en'?'zh':'en';save(KL,lang);draw(false)},rscr:()=>{S.rev=null;S.stage='review';draw()},endr:endReview,
   ra:()=>review(all()),ri:()=>review(all().filter(i=>!S.ans[S.ids[i]]),'There are no incomplete questions.'),rf:()=>review(all().filter(i=>S.flag[S.ids[i]]),'There are no flagged questions.'),
   endx:()=>box('End Exam','You have chosen to end this exam.\n\nAre you sure you want to end this exam?',()=>finish()),
   toR:()=>result(),
@@ -170,7 +192,7 @@ $('result').onclick=async e=>{
   if(b.dataset.f){filt=b.dataset.f;for(const x of b.parentNode.children)x.setAttribute('aria-pressed',x===b);revs()}
   else if(b.id==='rlang'){lang=lang==='zh'?'en':'zh';const y=scrollY;result();scrollTo(0,y)}
   else if(b.id==='back')home();
-  else if(b.id==='redo'){const ids=R.ids.filter(i=>R.ans[i]!==Q[i].a),go=()=>begin('錯題重做',ids,true,true);S?box('重新開始','有一場考試還沒結束，重做錯題會清掉它。\n\n要繼續嗎？',()=>{save(KS,null);go()}):go()}
+  else if(b.id==='redo')ask('redo',()=>begin('redo','錯題重做',R.ids.filter(i=>R.ans[i]!==Q[i].a)));
   else if(b.id==='copy'){try{await navigator.clipboard.writeText(copyText());$('copied').textContent='已複製，可以貼給 Claude 請它講解。'}catch{$('copied').innerHTML='<textarea readonly aria-label="成績文字"></textarea>';const t=$('copied').firstChild;t.value=copyText();t.select()}}
 };
 addEventListener('keydown',e=>{

@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="description" content="CCAR-F 非官方模擬考場，需要密碼。">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -24,25 +24,25 @@
     <div><h1>CCAR-F 模擬考場</h1><p>照考試中心的電腦測驗流程走一遍：同意書、操作教學、計時作答、檢查畫面、結束考試、看成績。</p></div>
     <div class="mini" aria-hidden="true"><div class="a"><span>CCAR-F Practice Exam – Candidate</span><span>Time Remaining 01:19:59</span></div><div class="b">Flag for Review</div><div class="c two"><div>Scenario: Online Store…<br><br>What should the team change?</div><div><i style="width:78%"></i><i class="x" style="width:66%"></i><i style="width:80%"></i><i style="width:58%"></i></div></div><div class="d"><span>← Previous</span><span>Next →</span></div></div>
   </div></div>
+  <form id="f" class="wrap home">
+    <div class="resume" id="redo-st" hidden><span id="redo-tx"></span><button type="button" class="go" id="redo-go">繼續</button></div>
+    <fieldset class="langs"><legend>題目語言</legend><div class="pick">
+      <label><input type="radio" name="lang" value="en" checked><span>English<small>跟正式考試一樣</small></span></label>
+      <label><input type="radio" name="lang" value="zh"><span>中文<small>正式考試沒有中文</small></span></label></div></fieldset>
+    <div class="modes">
+      <section class="mode main"><h2>模擬考</h2><p class="num"><b data-size></b> 題 <b data-min></b> 分鐘</p>
+        <p>A、B、C、D 卷混在一起隨機出題，每次都重新抽。各領域的題數照正式考試的比例。</p>
+        <label class="chk"><input type="checkbox" name="full" checked><span>用全螢幕作答（按 Esc 可離開）</span></label>
+        <p class="st" id="exam-st" hidden></p><div class="btns"><button type="button" class="go" id="exam-go" hidden>回到考試</button><button type="button" class="go" id="exam-new">開始模擬考</button></div></section>
+      <section class="mode"><h2>練習</h2><p class="num"><b data-all></b> 題 不計時</p>
+        <p>所有題目都在這裡，答完一題馬上看中文解析。進度會自動保存，隨時可以換中英文。</p>
+        <label class="sel">練習範圍<select name="range"></select></label>
+        <p class="st" id="drill-st" hidden></p><div class="btns"><button type="button" class="go" id="drill-go" hidden>繼續練習</button><button type="button" class="go" id="drill-new">開始練習</button></div></section>
+    </div>
+  </form>
   <div class="wrap set">
-    <form id="f">
-      <div class="resume" id="resume" hidden><span id="rtext"></span><button type="button" class="go" id="cont">回到考試</button></div>
-      <fieldset><legend>考卷（可以複選）</legend><div class="pick four">
-        <label><input type="checkbox" name="form" value="A" checked><span>A 卷<small>20 題</small></span></label>
-        <label><input type="checkbox" name="form" value="B"><span>B 卷<small>20 題</small></span></label>
-        <label><input type="checkbox" name="form" value="C"><span>C 卷<small>20 題</small></span></label>
-        <label><input type="checkbox" name="form" value="D"><span>D 卷<small>20 題</small></span></label></div><p id="sum" class="mute" role="status"></p></fieldset>
-      <fieldset><legend>模式</legend><div class="pick">
-        <label><input type="radio" name="mode" value="exam" checked><span>考場模式<small>完整流程，開始後時間不會停</small></span></label>
-        <label><input type="radio" name="mode" value="drill"><span>逐題練習<small>不計時，答完馬上看解析</small></span></label></div></fieldset>
-      <fieldset><legend>題目語言</legend><div class="pick">
-        <label><input type="radio" name="lang" value="en" checked><span>English<small>跟正式考試一樣</small></span></label>
-        <label><input type="radio" name="lang" value="zh"><span>中文<small>正式考試沒有中文</small></span></label></div></fieldset>
-      <label class="chk"><input type="checkbox" name="full" checked><span>用全螢幕作答（按 Esc 可離開）</span></label>
-      <button class="go" id="begin">進入考場</button>
-    </form>
-    <section><h2>考試紀錄</h2><p class="mute" id="nohist">還沒有紀錄。成績會存在這個瀏覽器裡。</p><ul class="hist" id="hist"></ul>
-      <h2>和正式考試的差別</h2><table class="cmp"><thead><tr><th>項目</th><th>正式考試</th><th>這裡</th></tr></thead><tbody><tr><td>題數</td><td>60 題</td><td>20 到 80 題，選 3 卷就是 60 題</td></tr><tr><td>時間</td><td>120 分鐘</td><td>一樣每題 2 分鐘</td></tr><tr><td>題型</td><td>單選和複選</td><td>只有單選</td></tr><tr><td>分數</td><td>100–1000，720 及格</td><td>只算答對率</td></tr></tbody></table>
+    <section><h2>考試紀錄</h2><p class="mute" id="nohist">還沒有紀錄。成績會存在這個瀏覽器裡。</p><ul class="hist" id="hist"></ul></section>
+    <section><h2>和正式考試的差別</h2><table class="cmp"><thead><tr><th>項目</th><th>正式考試</th><th>這裡的模擬考</th></tr></thead><tbody><tr><td>題數</td><td>60 題</td><td>60 題</td></tr><tr><td>時間</td><td>120 分鐘</td><td>120 分鐘</td></tr><tr><td>情境</td><td>6 個抽 4 個</td><td>所有情境混合</td></tr><tr><td>題型</td><td>單選和複選</td><td>只有單選</td></tr><tr><td>分數</td><td>100–1000，720 及格</td><td>只算答對率</td></tr></tbody></table>
       <p class="mute"><small>非官方練習網站，題目不是正式考題。畫面參考考試中心公開的操作教學製作，正式考試的按鈕可能略有不同。</small></p></section>
   </div>
 </main>
@@ -50,5 +50,5 @@
 <main id="result" hidden></main>
 <dialog id="dlg" aria-labelledby="dt"><h2 id="dt"></h2><p id="dp"></p><div><button id="dy">Yes</button><button id="dn">No</button></div></dialog>
 
-<script src="gate.js?v=3"></script>
+<script src="gate.js?v=4"></script>
 </body></html>

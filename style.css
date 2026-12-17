@@ -17,13 +17,17 @@ h1,h2,h3,p{margin:0}h1{font-size:clamp(32px,5vw,50px);line-height:1.1;font-weigh
 .mini>div{display:flex;justify-content:space-between;gap:10px;padding:6px 10px}.mini .a,.mini .d{background:#005389;color:#fff}.mini .b{background:var(--tool);color:#06192b;justify-content:flex-end}.mini .c{display:block;padding:12px 14px 16px}.mini .d{justify-content:flex-end;gap:18px}
 .mini .two{display:grid;grid-template-columns:1fr 1fr;padding:0}.mini .two>div{padding:10px 14px}.mini .two>div+div{border-left:2px solid var(--tool)}
 .mini i{display:block;height:8px;background:#d5dfe8;margin:11px 0 11px 24px;position:relative}.mini i::before{content:"";position:absolute;left:-22px;top:-3px;width:13px;height:13px;border:1.5px solid #445566;border-radius:50%}.mini i.x::before{background:radial-gradient(#005389 45%,#fff 50%)}
-.set{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:44px;padding-block:34px 60px}
+.home{padding-block:34px 10px}.langs .pick{max-width:560px}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:20px}.mode{border:1.5px solid var(--line);border-radius:6px;padding:clamp(18px,2.6vw,30px);display:flex;flex-direction:column;align-items:flex-start;gap:12px}.mode.main{border-color:var(--blue);background:var(--soft)}
+.num{font-size:18px;font-weight:700}.num b{font-size:40px;line-height:1.1;font-weight:900;margin-left:.2em}.num b:first-child{margin-left:0}.mode .chk{margin:0}.st{font-weight:700;color:var(--blue)}
+.sel{font-weight:700;width:100%}.sel select{display:block;width:100%;min-height:46px;margin-top:6px;padding:8px 10px;font:inherit;font-weight:400;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:4px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;width:100%;margin-top:auto;padding-top:6px}.btns button{flex:1 1 130px;min-height:50px}.btns .go{font-size:17px}
+.set{display:grid;grid-template-columns:1fr 1fr;gap:44px;padding-block:34px 60px}
 fieldset{border:0;padding:0;margin:0 0 24px}legend{font-weight:900;font-size:18px;padding:0;margin-bottom:10px}
 .pick{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .pick label,.chk{border:1.5px solid var(--line);border-radius:4px;padding:12px 14px;cursor:pointer;display:flex;gap:10px;align-items:flex-start;min-height:44px}
 .pick label:has(:checked){border-color:var(--blue);background:var(--soft);box-shadow:inset 0 0 0 1px var(--blue)}
 .pick input,.chk input{accent-color:var(--bar);width:18px;height:18px;margin:4px 0 0;flex:none}.pick small{display:block;color:var(--mute);line-height:1.45}
-.pick.four{grid-template-columns:repeat(4,minmax(0,1fr))}#sum{margin-top:10px}
 .chk{border:0;padding:0;margin-bottom:16px}
 .resume{background:var(--soft);padding:18px;border-radius:4px;margin-bottom:26px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 #nohist{margin:10px 0 30px}
@@ -74,7 +78,7 @@ dialog{border:2px solid #003c63;padding:0;max-width:470px;width:calc(100% - 32px
 dialog h2{font-size:16px;font-weight:700;padding:10px 16px;border-bottom:1px solid #ffffff70}dialog p{padding:22px 20px;white-space:pre-line}dialog div{display:flex;gap:12px;justify-content:center;padding-bottom:20px}dialog button{border-color:#fff;min-width:84px}@media(hover:hover){dialog button:hover{background:#004c7d;border-color:#fff}}
 
 @media(max-width:860px){.set,.top .wrap,.score .wrap{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){.mini{display:none}.pick.four{grid-template-columns:1fr 1fr}.dom div{grid-template-columns:minmax(0,1fr) 3.6em}.dom s{grid-column:1/-1;grid-row:2}.top{padding:24px 0}.top p{margin-top:10px}.set{gap:30px;padding-block:24px 40px}#begin{width:100%;min-height:54px;font-size:18px}.acts button{flex:1 1 auto}.low{padding-block:26px 50px}.rev{padding:24px 0}}
+@media(max-width:600px){.mini{display:none}.dom div{grid-template-columns:minmax(0,1fr) 3.6em}.dom s{grid-column:1/-1;grid-row:2}.top{padding:24px 0}.top p{margin-top:10px}.set{gap:30px;padding-block:24px 40px}.home{padding-block:24px 6px}.modes{grid-template-columns:minmax(0,1fr)}.langs .pick{grid-template-columns:1fr 1fr}.acts button{flex:1 1 auto}.low{padding-block:26px 50px}.rev{padding:24px 0}}
 
 /* phones: upright, and sideways (short screens) */
 #exam{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);background:linear-gradient(var(--bar) 50%,#fff 0)}.pg{background:#fff}.t3{padding-bottom:env(safe-area-inset-bottom)}

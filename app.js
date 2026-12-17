@@ -1,5 +1,5 @@
 {
-const $=i=>document.getElementById(i),L='ABCD',B=window.BANK,Q={};
+const $=i=>document.getElementById(i),L='ABCDEFGHIJKLMNOPQRSTUVWXYZ',B=window.BANK,Q={};
 for(const f in B)for(const q of B[f].q)Q[q.id]={...q,f};
 const DOM=['','代理架構與協調','工具設計與 MCP 整合','Claude Code 設定與工作流程','提示工程與結構化輸出','Context 管理與可靠度'];
 const DEN=['','Agentic Architecture & Orchestration','Tool Design & MCP Integration','Claude Code Configuration & Workflows','Prompt Engineering & Structured Output','Context Management & Reliability'];
@@ -7,7 +7,13 @@ const phone=matchMedia('(max-width:700px),(max-height:480px)'),touch=matchMedia(
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{}};
-const KS={exam:'ccarf-mock-session',drill:'ccarf-mock-drill',redo:'ccarf-mock-redo'},KH='ccarf-mock-history',KL='ccarf-mock-lang2';
+const SHEETS={A:'A 卷',B:'B 卷',C:'C 卷',D:'D 卷',P:'PDF 卷'};
+const EXAMS={exam:{title:'模擬考 A',english:'Mock Exam A'},examPdf:{title:'模擬考 B',english:'Mock Exam B'}};
+const KS={
+  exam:'ccarf-mock-session',examPdf:'ccarf-mock-session-pdf',drill:'ccarf-mock-drill',redo:'ccarf-mock-redo',
+  ...Object.fromEntries(Object.keys(SHEETS).map(sheet=>['drill-'+sheet,'ccarf-mock-drill-'+sheet]))
+};
+const KH='ccarf-mock-history',KL='ccarf-mock-lang2';
 let S=null,R=null,lang=load(KL,'en'),tick=0,filt='bad',hideT=false,hideN=false,yes=null,warned=false;
 // one unfinished session per kind, so a mock exam never clears the practice progress
 const SL={};
@@ -18,11 +24,22 @@ if(o&&o.drill){const k=o.title==='錯題重做'?'redo':'drill';SL[k]??=o;SL.exam
 for(const k in SL)if(SL[k])SL[k].kind=k}
 
 // mock exam: 60 random questions, split between the domains like the real exam
-const ALL=Object.keys(Q),WEIGHT=[0,27,18,20,20,15],SIZE=Math.min(60,ALL.length);
+const SHEET_IDS=Object.fromEntries(Object.keys(SHEETS).map(sheet=>[sheet,(B[sheet]?.q??[]).map(q=>q.id)]));
+const ORIGINAL_IDS=[...SHEET_IDS.A,...SHEET_IDS.B,...SHEET_IDS.C,...SHEET_IDS.D];
+const WEIGHT=[0,27,18,20,20,15];
+const EXAM_POOLS={exam:ORIGINAL_IDS,examPdf:SHEET_IDS.P};
+const sizeFor=kind=>Math.min(60,EXAM_POOLS[kind].length);
+const selectedDrill=()=>range.value==='legacy'?'drill':'drill-'+range.value;
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-function pick(){
-  const by=[1,2,3,4,5].map(d=>{const ids=shuffle(ALL.filter(i=>Q[i].d===d)),w=SIZE*WEIGHT[d]/100;return{ids,w,n:Math.min(ids.length,Math.floor(w))}});
-  for(let left=SIZE-by.reduce((t,x)=>t+x.n,0);left>0;left--)by.filter(x=>x.n<x.ids.length).sort((a,b)=>(b.w-b.n)-(a.w-a.n))[0].n++;
+function pick(kind){
+  const size=sizeFor(kind),pool=EXAM_POOLS[kind];
+  if(kind==='examPdf')return shuffle(pool).slice(0,size);
+  const by=[1,2,3,4,5].map(d=>{const ids=shuffle(pool.filter(i=>Q[i].d===d)),w=size*WEIGHT[d]/100;return{ids,w,n:Math.min(ids.length,Math.floor(w))}});
+  for(let left=size-by.reduce((t,x)=>t+x.n,0);left>0;left--){
+    const group=by.filter(x=>x.n<x.ids.length).sort((a,b)=>(b.w-b.n)-(a.w-a.n))[0];
+    if(!group)break;
+    group.n++;
+  }
   return shuffle(by.flatMap(x=>x.ids.slice(0,x.n)));
 }
 
@@ -40,17 +57,33 @@ const dateStr=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return`${d.
 const sleft=s=>s.endAt?(s.endAt-Date.now())/1000:s.left;
 function home(){
   stop();S=null;show('start');full(false);
-  for(const k of['exam','drill']){const s=SL[k];
-    $(k+'-st').hidden=$(k+'-go').hidden=!s;$(k+'-new').classList.toggle('go',!s);
-    $(k+'-new').textContent=k==='exam'?(s?'重新抽題':'開始模擬考'):(s?'重新開始':'開始練習');
-    if(s)$(k+'-st').textContent=`還沒做完：已答 ${Object.keys(s.ans).length} / ${s.ids.length} 題`+(k==='exam'?(sleft(s)>0?`，時間還在走，剩 ${hms(sleft(s))}`:'，時間已到'):'')}
+  for(const [kind,exam] of Object.entries(EXAMS)){
+    const s=SL[kind];
+    $(kind+'-st').hidden=$(kind+'-go').hidden=!s;
+    $(kind+'-new').classList.toggle('go',!s);
+    $(kind+'-new').textContent=s?'重新抽題':'開始'+exam.title;
+    if(s)$(kind+'-st').textContent=`還沒做完：已答 ${Object.keys(s.ans).length} / ${s.ids.length} 題`+
+      (sleft(s)>0?`，時間還在走，剩 ${hms(sleft(s))}`:'，時間已到');
+  }
+  refreshDrill();
   const d=SL.redo;$('redo-st').hidden=!d;if(d)$('redo-tx').textContent=`錯題重做還沒做完：已答 ${Object.keys(d.ans).length} / ${d.ids.length} 題`;
   $('f').elements.lang.value=lang;
   const h=load(KH,[]);$('nohist').hidden=h.length>0;
   $('hist').innerHTML=h.slice(0,12).map((r,i)=>`<li><span>${esc(r.title)}<br><small class="mute">${esc(r.date)}</small></span><b>${+r.ok} / ${r.ids.length}</b><button data-h="${i}">看解析</button></li>`).join('');
 }
+function refreshDrill(){
+  const legacy=range.querySelector('option[value="legacy"]');
+  if(!SL.drill&&legacy){if(range.value==='legacy')range.value='A';legacy.remove()}
+  const s=SL[selectedDrill()];
+  $('drill-size').textContent=range.value==='legacy'?s.ids.length:SHEET_IDS[range.value].length;
+  $('drill-st').hidden=$('drill-go').hidden=!s;
+  $('drill-new').hidden=range.value==='legacy';
+  $('drill-new').classList.toggle('go',!s);
+  $('drill-new').textContent=s?'重新開始':'開始練習';
+  if(s)$('drill-st').textContent=`還沒做完：已答 ${Object.keys(s.ans).length} / ${s.ids.length} 題`;
+}
 function begin(kind,title,ids){
-  const drill=kind!=='exam';drop(kind);
+  const drill=!EXAMS[kind];drop(kind);
   S={kind,title,ids,timed:!drill,drill,lang,ans:{},flag:{},seen:{},i:0,stage:drill?'q':'welcome'};
   warned=hideT=hideN=false;show('exam');if(drill)clock();draw();
 }
@@ -64,7 +97,7 @@ function beat(){
 }
 
 const SECT={
- welcome:()=>`<h2>Confirm your exam</h2><p>Please check that the information below is correct.</p><ul><li><b>Exam:</b> Claude Certified Architect – Foundations (unofficial practice)</li><li><b>Questions:</b> ${S.ids.length}, drawn at random from ${ALL.length}, one correct answer each</li><li><b>Time allowed:</b> ${S.ids.length*2} minutes</li><li><b>Language:</b> ${S.lang==='en'?'English':'Traditional Chinese (practice only)'}</li></ul><p>The clock does not start until you have finished the agreement and the tutorial.</p><p>Select the <b>Next</b> button to continue.</p>`,
+ welcome:()=>`<h2>Confirm your exam</h2><p>Please check that the information below is correct.</p><ul><li><b>Exam:</b> CCAR-F ${EXAMS[S.kind].english} (unofficial practice)</li><li><b>Questions:</b> ${S.ids.length}, drawn at random from ${EXAM_POOLS[S.kind].length}, one correct answer each</li><li><b>Time allowed:</b> ${S.ids.length*2} minutes</li><li><b>Language:</b> ${S.lang==='en'?'English':'Traditional Chinese (practice only)'}</li></ul><p>The clock does not start until you have finished the agreement and the tutorial.</p><p>Select the <b>Next</b> button to continue.</p>`,
  nda:()=>`<h2>Candidate Agreement (practice version)</h2><p>In the real exam, a non-disclosure agreement appears here. This practice version stands in for it.</p><ul><li>I will answer without notes, documentation, AI tools, or help from other people.</li><li>In the real exam, I will not record, copy, or share any question or answer, in any form.</li><li>I understand that this is an unofficial practice exam and that its questions are not actual exam questions.</li></ul><fieldset class="radios"><label><input type="radio" name="nda" value="y" ${S.nda==='y'?'checked':''}><span></span><span>I accept these terms.</span></label><label><input type="radio" name="nda" value="n" ${S.nda==='n'?'checked':''}><span></span><span>I do not accept these terms.</span></label></fieldset>`,
  tut:()=>`<h2>How to use this exam</h2><ul><li><b>Screen:</b> ${matchMedia('(min-width:701px)').matches?'the scenario and the question are on the left, and the answer choices are on the right. Each side scrolls on its own.':'the answer choices are below the question. On a computer they are on the right.'}</li><li><b>Answer:</b> click the circle or the answer text${touch.matches?'':', or press A, B, C, or D'}. Your last selection is your recorded answer.</li><li><b>Move:</b> use <b>Previous</b> and <b>Next</b> at the bottom${touch.matches?'':', or press Alt+P and Alt+N'}.</li><li><b>Flag for Review:</b> use the button at the top right${touch.matches?'':', or press Alt+F,'} to mark a question you want to return to.</li><li><b>Time and progress:</b> both are at the top right. Click either one to hide or show it. The time reappears when 5 minutes remain.</li><li><b>Item Review Screen:</b> it opens after the last question. From there you can review all, incomplete, or flagged questions.</li><li><b>End Review:</b> after you confirm, you cannot return to the questions.</li></ul><p><b>Your time starts when you select Next.</b></p>`
 };
@@ -84,10 +117,11 @@ function draw(top=true){
   if(!top)$('pg').scrollTop=y;keep();
 }
 function drawQ(){
-  const id=S.ids[S.i],q=Q[id],T=S.lang,a=S.ans[id],sc=B[q.f].sc[q.s][T],open=S.drill&&!!a;S.seen[id]=1;
-  const st=T==='en'?sc.t.replace(/^Scenario \d+:\s*/,'Scenario: '):sc.t.replace(/^情境.\s*/,'情境：');
+  const id=S.ids[S.i],q=Q[id],T=S.lang,a=S.ans[id],sc=B[q.f].sc?.[q.s]?.[T],open=S.drill&&!!a;S.seen[id]=1;
+  const st=sc?(T==='en'?sc.t.replace(/^Scenario \d+:\s*/,'Scenario: '):sc.t.replace(/^情境.\s*/,'情境：')):'';
   const sk=q.f+q.s,fresh=S.scn!==sk;S.scn=sk;if(fresh)S.fold=false;
-  frame(`<div class="split"><div class="left">${phone.matches?`<details class="scene" id="scn" lang="${T}" ${S.fold?'':'open'}><summary>${esc(st)}</summary><p>${esc(sc.d)}</p></details>`:`<div class="scene" lang="${T}"><b>${esc(st)}</b><p>${esc(sc.d)}</p></div>`}<p class="stem" id="stem" lang="${T}">${esc(q[T].q)}</p></div>
+  const scene=!sc?'':phone.matches?`<details class="scene" id="scn" lang="${T}" ${S.fold?'':'open'}><summary>${esc(st)}</summary><p>${esc(sc.d)}</p></details>`:`<div class="scene" lang="${T}"><b>${esc(st)}</b><p>${esc(sc.d)}</p></div>`;
+  frame(`<div class="split"><div class="left">${scene}<p class="stem" id="stem" lang="${T}">${esc(q[T].q)}</p></div>
   <div class="right">${open?`<div lang="${T}">${optsHTML(q,a,T)}</div>${whyHTML(q)}`:`<fieldset class="radios" lang="${T}" aria-labelledby="stem">${q[T].o.map((t,i)=>`<label><input type="radio" name="ans" value="${L[i]}" ${a===L[i]?'checked':''}><span>${L[i]}.</span><span>${esc(t)}</span></label>`).join('')}</fieldset>`}</div></div>`,
   {count:`${S.i+1} of ${S.ids.length}`,
    tools:(S.drill?btn('lang',T==='en'?'換中文':'English'):'')+`<button id="flag" class="${S.flag[id]?'on':''}" aria-pressed="${!!S.flag[id]}">${flagSvg(S.flag[id])}<u>F</u>lag for Review</button>`,
@@ -136,42 +170,50 @@ function finish(auto){
 const doms=()=>[1,2,3,4,5].map(d=>{const a=R.ids.filter(i=>Q[i].d===d);return{d,n:a.length,k:a.filter(i=>R.ans[i]===Q[i].a).length}}).filter(x=>x.n);
 const pc=(a,b)=>Math.round(a/b*100);
 function scoreReport(){
-  frame(`<div class="rep"><h2>Score Report (unofficial practice)</h2>${R.auto?'<p><b>Your time expired and the exam ended automatically.</b></p>':''}<dl><dt>Exam:</dt><dd>CCAR-F practice, ${R.ids.length} questions</dd><dt>Date:</dt><dd>${esc(R.date)}</dd><dt>Time used:</dt><dd>${hms(R.used)}</dd><dt>Your score:</dt><dd><b>${R.ok} of ${R.ids.length} correct (${pc(R.ok,R.ids.length)}%)</b></dd><dt>Readiness line:</dt><dd>75%, ${R.ok/R.ids.length>=.75?'reached':'not reached'}</dd></dl>
-  <table><thead><tr><th>Section performance</th><th>Correct</th></tr></thead><tbody>${doms().map(x=>`<tr><td>${esc(DEN[x.d])}</td><td>${pc(x.k,x.n)}%</td></tr>`).join('')}</tbody></table><p><small>The 75% line was set by the authors of these questions. It does not convert to the real exam's 720 on a 100–1000 scale.</small></p></div>`,{r:btn('toR','看中文解析 →')});
+  const sections=doms().map(x=>`<tr><td>${esc(DEN[x.d])}</td><td>${pc(x.k,x.n)}%</td></tr>`).join('');
+  const exam=Object.values(EXAMS).find(item=>item.title===R.title);
+  frame(`<div class="rep"><h2>Score Report (unofficial practice)</h2>${R.auto?'<p><b>Your time expired and the exam ended automatically.</b></p>':''}<dl><dt>Exam:</dt><dd>CCAR-F ${exam?.english??'practice'}, ${R.ids.length} questions</dd><dt>Date:</dt><dd>${esc(R.date)}</dd><dt>Time used:</dt><dd>${hms(R.used)}</dd><dt>Your score:</dt><dd><b>${R.ok} of ${R.ids.length} correct (${pc(R.ok,R.ids.length)}%)</b></dd><dt>Readiness line:</dt><dd>75%, ${R.ok/R.ids.length>=.75?'reached':'not reached'}</dd></dl>
+  ${sections?`<table><thead><tr><th>Section performance</th><th>Correct</th></tr></thead><tbody>${sections}</tbody></table>`:''}<p><small>The 75% line is a practice benchmark. It does not convert to the real exam's 720 on a 100–1000 scale.</small></p></div>`,{r:btn('toR','看中文解析 →')});
   show('exam');
 }
-function optsHTML(q,a,T){return q[T].o.map((t,i)=>{const c=L[i],k=c===q.a?'ok':c===a?'no':'';return`<div class="opt ${k}"><b>${c}.</b><span>${esc(t)}${k?`<br><span class="tag">${k==='ok'?(c===a?'正確答案，你答對了':'正確答案'):'你的答案'}</span>`:''}${q.x[c]?`<em lang="zh-Hant">${esc(q.x[c])}</em>`:''}</span></div>`}).join('')}
-const whyHTML=q=>`<div class="why"><p><b>為什麼選 ${q.a}：</b>${esc(q.why)}</p>${q.tip?`<p><b>實務提醒：</b>${esc(q.tip)}</p>`:''}<p class="mute"><small>考點：${esc(q.topic)}<br>領域 ${q.d} ${DOM[q.d]}，指南任務 ${esc(q.task)}</small></p></div>`;
+function optsHTML(q,a,T){return q[T].o.map((t,i)=>{const c=L[i],k=c===q.a?'ok':c===a?'no':'';return`<div class="opt ${k}"><b>${c}.</b><span>${esc(t)}${k?`<br><span class="tag">${k==='ok'?(c===a?'正確答案，你答對了':'正確答案'):'你的答案'}</span>`:''}${q.x?.[c]?`<em lang="zh-Hant">${esc(q.x[c])}</em>`:''}</span></div>`}).join('')}
+const whyHTML=q=>`<div class="why">${q.why?`<p><b>為什麼選 ${q.a}：</b>${esc(q.why)}</p>`:`<p><b>題庫答案：</b>${q.a}</p>`}${q.tip?`<p><b>實務提醒：</b>${esc(q.tip)}</p>`:''}${q.d?`<p class="mute"><small>考點：${esc(q.topic)}<br>領域 ${q.d} ${DOM[q.d]}，指南任務 ${esc(q.task)}</small></p>`:''}</div>`;
 function copyText(){
   const bad=R.ids.filter(i=>R.ans[i]!==Q[i].a),fl=Object.keys(R.flag);
   return `CCAR-F 模擬考 ${R.title}：${R.ok}/${R.ids.length}${R.used!=null?`，用時 ${hms(R.used)}`:''}\n`+(bad.length?'答錯：'+bad.map(i=>`${i}（我選 ${R.ans[i]||'未答'}）`).join('、'):'全部答對')+(fl.length?'\n不確定：'+fl.join('、'):'');
 }
 function result(){
-  const bad=R.ids.filter(i=>R.ans[i]!==Q[i].a);show('result');full(false);
+  const bad=R.ids.filter(i=>R.ans[i]!==Q[i].a),domains=doms();show('result');full(false);
   $('result').innerHTML=`<div class="score"><div class="wrap"><div class="big">${R.ok}<span> / ${R.ids.length}</span></div><div><h2>${esc(R.title)}：答對 ${pc(R.ok,R.ids.length)}%</h2><p>${R.auto?'時間到，系統自動結束考試。':''}${R.used!=null?`用時 ${hms(R.used)}。`:''}出題者建議的報考參考線是 75%，不能換算成正式考試的 720 分。</p>
   <div class="acts">${bad.length?`<button class="go" id="redo">重做 ${bad.length} 題錯題</button>`:''}<button id="copy">複製成績</button><button id="back">回首頁</button></div><div id="copied" role="status"></div></div></div></div>
-  <div class="wrap low"><h2>各領域答對題數</h2><div class="dom">${doms().map(x=>`<div><span>${x.d}. ${DOM[x.d]}</span><s><i style="width:${x.k/x.n*100}%"></i></s><b>${x.k} / ${x.n}</b></div>`).join('')}</div>
+  <div class="wrap low">${domains.length?`<h2>各領域答對題數</h2><div class="dom">${domains.map(x=>`<div><span>${x.d}. ${DOM[x.d]}</span><s><i style="width:${x.k/x.n*100}%"></i></s><b>${x.k} / ${x.n}</b></div>`).join('')}</div>`:''}
   <div class="row"><h2>逐題解析</h2><button id="rlang">${lang==='zh'?'題目換 English':'題目換中文'}</button></div><div class="filt">${[['bad','答錯',bad.length],['flag','標記過',Object.keys(R.flag).length],['all','全部',R.ids.length]].map(([k,t,n])=>`<button data-f="${k}" aria-pressed="${filt===k}">${t} ${n}</button>`).join('')}</div><div id="revs"></div></div>`;
   revs();
 }
 function revs(){
   const ids=R.ids.filter(i=>filt==='all'||(filt==='bad'?R.ans[i]!==Q[i].a:R.flag[i]));
-  $('revs').innerHTML=ids.map(i=>{const q=Q[i],sc=B[q.f].sc[q.s][lang];return`<article class="rev"><h2>${q.f} 卷第 ${q.n} 題<small class="mute">${R.ans[i]?'':'（未作答）'}</small></h2><details><summary>${esc(sc.t)}</summary><p>${esc(sc.d)}</p></details><p class="stem" lang="${lang}">${esc(q[lang].q)}</p><div lang="${lang}">${optsHTML(q,R.ans[i],lang)}</div>${whyHTML(q)}</article>`}).join('')||'<p class="mute">這個分類沒有題目。</p>';
+  $('revs').innerHTML=ids.map(i=>{const q=Q[i],sc=B[q.f].sc?.[q.s]?.[lang];return`<article class="rev"><h2>${SHEETS[q.f]}第 ${q.n} 題<small class="mute">${R.ans[i]?'':'（未作答）'}</small></h2>${sc?`<details><summary>${esc(sc.t)}</summary><p>${esc(sc.d)}</p></details>`:''}<p class="stem" lang="${lang}">${esc(q[lang].q)}</p><div lang="${lang}">${optsHTML(q,R.ans[i],lang)}</div>${whyHTML(q)}</article>`}).join('')||'<p class="mute">這個分類沒有題目。</p>';
 }
 const setFlag=id=>{S.flag[id]?delete S.flag[id]:S.flag[id]=1;draw(false)};
 
 const range=$('f').elements.range;
-range.innerHTML=`<option value="0">全部 ${ALL.length} 題</option>`+[1,2,3,4,5].map(d=>`<option value="${d}">只練領域 ${d} ${DOM[d]}（${ALL.filter(i=>Q[i].d===d).length} 題）</option>`).join('');
-for(const e of document.querySelectorAll('[data-all]'))e.textContent=ALL.length;
-for(const e of document.querySelectorAll('[data-size]'))e.textContent=SIZE;
-for(const e of document.querySelectorAll('[data-min]'))e.textContent=SIZE*2;
-const ask=(k,go)=>SL[k]?box('重新開始',(k==='exam'?'上一場模擬考':k==='drill'?'上次的練習':'上次的錯題重做')+'還沒做完，重新開始會清掉它的作答。\n\n要重新開始嗎？',go):go();
+range.innerHTML=Object.keys(SHEETS).map(sheet=>`<option value="${sheet}" ${SHEET_IDS[sheet].length?'':'disabled'}>${SHEETS[sheet]}（${SHEET_IDS[sheet].length} 題）</option>`).join('')
+  +(SL.drill?'<option value="legacy">繼續上次的練習</option>':'');
+const ask=(kind,go)=>SL[kind]?box('重新開始',(EXAMS[kind]?'上一場'+EXAMS[kind].title:kind==='redo'?'上次的錯題重做':'這一卷的練習')+'還沒做完，重新開始會清掉它的作答。\n\n要重新開始嗎？',go):go();
 $('f').onsubmit=e=>e.preventDefault();
-$('f').onchange=e=>{if(e.target.name==='lang'){lang=e.target.value;save(KL,lang)}};
-$('exam-new').onclick=()=>ask('exam',()=>{full($('f').elements.full.checked);begin('exam','模擬考',pick())});
-$('drill-new').onclick=()=>ask('drill',()=>{const d=+range.value;begin('drill',d?'練習：'+DOM[d]:'練習：全部題目',ALL.filter(i=>!d||Q[i].d===d))});
-$('exam-go').onclick=()=>{S=SL.exam;full($('f').elements.full.checked);resume()};
-$('drill-go').onclick=()=>{S=SL.drill;S.lang=lang;resume()};
+$('f').onchange=e=>{if(e.target.name==='lang'){lang=e.target.value;save(KL,lang)}else if(e.target===range)refreshDrill()};
+for(const [kind,exam] of Object.entries(EXAMS)){
+  $(kind+'-size').textContent=sizeFor(kind);
+  $(kind+'-min').textContent=sizeFor(kind)*2;
+  $(kind+'-new').disabled=!sizeFor(kind);
+  $(kind+'-new').onclick=()=>ask(kind,()=>{full($('f').elements.full.checked);begin(kind,exam.title,pick(kind))});
+  $(kind+'-go').onclick=()=>{S=SL[kind];full($('f').elements.full.checked);resume()};
+}
+$('drill-new').onclick=()=>{
+  const sheet=range.value,kind=selectedDrill();
+  if(SHEET_IDS[sheet]?.length)ask(kind,()=>begin(kind,'練習：'+SHEETS[sheet],SHEET_IDS[sheet]));
+};
+$('drill-go').onclick=()=>{S=SL[selectedDrill()];S.lang=lang;resume()};
 $('redo-go').onclick=()=>{S=SL.redo;S.lang=lang;resume()};
 $('dn').onclick=()=>$('dlg').close();
 $('dy').onclick=()=>{const p=yes;yes=null;$('dlg').close();p&&p()};

@@ -45,7 +45,7 @@ function beat(){
 }
 
 const SECT={
- welcome:()=>`<h2>Confirm your exam</h2><p>Please check that the information below is correct.</p><ul><li><b>Exam:</b> Claude Certified Architect – Foundations (unofficial practice, ${S.mix?'Forms A and B':'Form '+S.ids[0][0]})</li><li><b>Questions:</b> ${S.ids.length}, one correct answer each</li><li><b>Time allowed:</b> ${S.ids.length*2} minutes</li><li><b>Language:</b> ${S.lang==='en'?'English':'Traditional Chinese (practice only)'}</li></ul><p>The clock does not start until you have finished the agreement and the tutorial.</p><p>Select the <b>Next</b> button to continue.</p>`,
+ welcome:()=>`<h2>Confirm your exam</h2><p>Please check that the information below is correct.</p><ul><li><b>Exam:</b> Claude Certified Architect – Foundations (unofficial practice, ${forms(S.ids)})</li><li><b>Questions:</b> ${S.ids.length}, one correct answer each</li><li><b>Time allowed:</b> ${S.ids.length*2} minutes</li><li><b>Language:</b> ${S.lang==='en'?'English':'Traditional Chinese (practice only)'}</li></ul><p>The clock does not start until you have finished the agreement and the tutorial.</p><p>Select the <b>Next</b> button to continue.</p>`,
  nda:()=>`<h2>Candidate Agreement (practice version)</h2><p>In the real exam, a non-disclosure agreement appears here. This practice version stands in for it.</p><ul><li>I will answer without notes, documentation, AI tools, or help from other people.</li><li>In the real exam, I will not record, copy, or share any question or answer, in any form.</li><li>I understand that this is an unofficial practice exam and that its questions are not actual exam questions.</li></ul><fieldset class="radios"><label><input type="radio" name="nda" value="y" ${S.nda==='y'?'checked':''}><span></span><span>I accept these terms.</span></label><label><input type="radio" name="nda" value="n" ${S.nda==='n'?'checked':''}><span></span><span>I do not accept these terms.</span></label></fieldset>`,
  tut:()=>`<h2>How to use this exam</h2><ul><li><b>Answer:</b> click the circle or the answer text${touch.matches?'':', or press A, B, C, or D'}. Your last selection is your recorded answer.</li><li><b>Move:</b> use <b>Previous</b> and <b>Next</b> at the bottom${touch.matches?'':', or press Alt+P and Alt+N'}.</li><li><b>Flag for Review:</b> use the button at the top right${touch.matches?'':', or press Alt+F,'} to mark a question you want to return to.</li><li><b>Time and progress:</b> both are at the top right. Click either one to hide or show it. The time reappears when 5 minutes remain.</li><li><b>Item Review Screen:</b> it opens after the last question. From there you can review all, incomplete, or flagged questions.</li><li><b>End Review:</b> after you confirm, you cannot return to the questions.</li></ul><p><b>Your time starts when you select Next.</b></p>`
 };
@@ -115,9 +115,10 @@ function finish(auto){
 }
 
 const doms=()=>[1,2,3,4,5].map(d=>{const a=R.ids.filter(i=>Q[i].d===d);return{d,n:a.length,k:a.filter(i=>R.ans[i]===Q[i].a).length}}).filter(x=>x.n);
+const forms=ids=>{const f=[...new Set(ids.map(i=>i[0]))];return f.length>1?'Forms '+f.slice(0,-1).join(', ')+' and '+f.at(-1):'Form '+f[0]};
 const pc=(a,b)=>Math.round(a/b*100);
 function scoreReport(){
-  frame(`<div class="rep"><h2>Score Report (unofficial practice)</h2>${R.auto?'<p><b>Your time expired and the exam ended automatically.</b></p>':''}<dl><dt>Exam:</dt><dd>CCAR-F practice, ${R.mix?'Forms A and B':'Form '+R.ids[0][0]}</dd><dt>Date:</dt><dd>${esc(R.date)}</dd><dt>Time used:</dt><dd>${hms(R.used)}</dd><dt>Your score:</dt><dd><b>${R.ok} of ${R.ids.length} correct (${pc(R.ok,R.ids.length)}%)</b></dd><dt>Readiness line:</dt><dd>75%, ${R.ok/R.ids.length>=.75?'reached':'not reached'}</dd></dl>
+  frame(`<div class="rep"><h2>Score Report (unofficial practice)</h2>${R.auto?'<p><b>Your time expired and the exam ended automatically.</b></p>':''}<dl><dt>Exam:</dt><dd>CCAR-F practice, ${forms(R.ids)}</dd><dt>Date:</dt><dd>${esc(R.date)}</dd><dt>Time used:</dt><dd>${hms(R.used)}</dd><dt>Your score:</dt><dd><b>${R.ok} of ${R.ids.length} correct (${pc(R.ok,R.ids.length)}%)</b></dd><dt>Readiness line:</dt><dd>75%, ${R.ok/R.ids.length>=.75?'reached':'not reached'}</dd></dl>
   <table><thead><tr><th>Section performance</th><th>Correct</th></tr></thead><tbody>${doms().map(x=>`<tr><td>${esc(DEN[x.d])}</td><td>${pc(x.k,x.n)}%</td></tr>`).join('')}</tbody></table><p><small>The 75% line was set by the authors of these questions. It does not convert to the real exam's 720 on a 100–1000 scale.</small></p></div>`,{r:btn('toR','看中文解析 →')});
   show('exam');
 }
@@ -142,10 +143,13 @@ function revs(){
 const setFlag=id=>{S.flag[id]?delete S.flag[id]:S.flag[id]=1;draw(false)};
 
 $('f').onsubmit=e=>{
-  e.preventDefault();const v=new FormData(e.target),f=v.get('form'),dr=v.get('mode')==='drill';lang=v.get('lang');save(KL,lang);
-  const go=()=>{full(!!v.get('full'));begin(f==='AB'?'A＋B 卷':f+' 卷',[...f].flatMap(x=>B[x].q.map(q=>q.id)),dr,f==='AB')};
+  e.preventDefault();const v=new FormData(e.target),f=v.getAll('form').join(''),dr=v.get('mode')==='drill';lang=v.get('lang');save(KL,lang);
+  if(!f)return box('考卷','請至少選一份考卷。',null,true);
+  const go=()=>{full(!!v.get('full'));begin([...f].join('＋')+' 卷',[...f].flatMap(x=>B[x].q.map(q=>q.id)),dr,f.length>1)};
   S?box('重新開始','上一場考試還沒結束。開始新的考試後，上次的作答會清掉。\n\n要重新開始嗎？',()=>{save(KS,null);go()}):go();
 };
+const total=()=>{const n=$('f').querySelectorAll('[name=form]:checked').length*20;$('sum').textContent=n?`共 ${n} 題，考場模式 ${n*2} 分鐘${n===60?'，跟正式考試一樣長':''}`:'請至少選一份考卷'};
+$('f').addEventListener('change',total);total();
 $('dn').onclick=()=>$('dlg').close();
 $('dy').onclick=()=>{const p=yes;yes=null;$('dlg').close();p&&p()};
 $('cont').onclick=()=>{full($('f').elements.full.checked);resume()};

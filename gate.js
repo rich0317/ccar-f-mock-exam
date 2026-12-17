@@ -10,7 +10,7 @@ const open=async pass=>{
   const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:b64(data.salt),iterations:data.iter},raw,{name:'AES-GCM',length:256},false,['decrypt']);
   window.BANK=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(data.iv)},key,b64(data.ct))));
   $('gate').remove();
-  const s=document.createElement('script');s.src='app.js?v=2';document.body.append(s);
+  const s=document.createElement('script');s.src='app.js?v=3';document.body.append(s);
 };
 $('pf').onsubmit=async e=>{
   e.preventDefault();const p=$('pw').value,keep=$('rem').checked;if(!p.trim())return;
